@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.env
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+dist/
+.vite/
+
+# App Specific
+project_logs/
+auditiq/backend/cache/
+auditiq/backend/data/
+*.csv
+*.xlsx
+.pen
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*.swo
