@@ -223,3 +223,16 @@ def flagged_transactions():
 
     # Return as JSON for the frontend; also support CSV download via query param
     return records
+
+
+@router.get("/status")
+def temporal_status():
+    cached = cache_manager.load_cache("temporal_analysis")
+    if cached:
+        return {
+            "run": True,
+            "peak_window": cached.get("summary", {}).get("peak_fraud_window", ""),
+            "late_night_uplift": cached.get("summary", {}).get("late_night_uplift", 0),
+            "weekend_uplift": cached.get("summary", {}).get("weekend_uplift", 0),
+        }
+    return {"run": False, "peak_window": None, "late_night_uplift": None, "weekend_uplift": None}

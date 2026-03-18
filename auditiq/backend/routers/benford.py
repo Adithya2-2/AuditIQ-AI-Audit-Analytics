@@ -210,6 +210,19 @@ def benford_analysis():
     return result
 
 
+@router.get("/status")
+def benford_status():
+    cached = cache_manager.load_cache("benford")
+    if cached:
+        return {
+            "run": True,
+            "risk": cached.get("summary", {}).get("overall_risk", "UNKNOWN"),
+            "mad": cached.get("summary", {}).get("mad_score", 0),
+            "chi2": cached.get("summary", {}).get("chi2_statistic", 0),
+        }
+    return {"run": False, "risk": None, "mad": None, "chi2": None}
+
+
 @router.get("/export")
 def benford_export():
     df = state.data.get("df")

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import PageWrapper from '../components/PageWrapper';
 import { useData } from '../context/DataContext';
@@ -90,12 +90,42 @@ function mockHeatmap() {
 }
 
 export default function Dashboard() {
-    const { dataLoaded, dataStats, setDataLoaded, setDataStats, previewData, setPreviewData } = useData();
+    const { dataLoaded, dataStats, setDataLoaded, setDataStats, previewData, setPreviewData, setModulesCompleted } = useData();
     const [checkedBackend, setCheckedBackend] = useState(false);
     const [showBanner, setShowBanner] = useState(true);
     const [trendTab, setTrendTab] = useState('Hourly');
     const [hoverCell, setHoverCell] = useState(null);
+    const [moduleStatuses, setModuleStatuses] = useState({});
     const navigate = useNavigate();
+
+    // ── Fetch module statuses ──
+    const fetchModuleStatuses = useCallback(async () => {
+        const modules = [
+            { key: 'benford', path: '/benford/status' },
+            { key: 'temporal', path: '/temporal/status' },
+            { key: 'risk', path: '/risk/status' },
+            { key: 'duplicates', path: '/duplicates/status' },
+            { key: 'report', path: '/report/status' },
+        ];
+        const statuses = {};
+        await Promise.allSettled(
+            modules.map(async (m) => {
+                try {
+                    const res = await api.get(m.path);
+                    statuses[m.key] = res.data;
+                } catch {
+                    statuses[m.key] = { run: false };
+                }
+            })
+        );
+        setModuleStatuses(statuses);
+        const completed = Object.values(statuses).filter(s => s.run).length;
+        setModulesCompleted(completed);
+    }, [setModulesCompleted]);
+
+    useEffect(() => {
+        if (dataLoaded) fetchModuleStatuses();
+    }, [dataLoaded, fetchModuleStatuses]);
 
     // ── Fetch status on mount ──
     useEffect(() => {
@@ -480,30 +510,45 @@ export default function Dashboard() {
                         </button>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                        {MODULE_LIST.map((mod, i) => (
-                            <div key={i} onClick={() => navigate(mod.route)}
-                                className="bg-auditiq-card border border-auditiq-border rounded-xl p-4 cursor-pointer transition-all duration-200 hover:border-[rgba(0,194,203,0.4)] hover:-translate-y-0.5 group"
-                            >
-                                <div className="flex items-center gap-3 mb-3">
-                                    <div className={`w-9 h-9 rounded-full flex items-center justify-center ${mod.bg}`}>
-                                        <mod.icon className={mod.color} size={18} />
+                        {MODULE_LIST.map((mod, i) => {
+                            const statusKey = mod.route.replace('/', '');
+                            const modStatus = moduleStatuses[statusKey];
+                            const isRun = modStatus?.run;
+                            const statusLabel = !dataLoaded ? 'Needs Data' : isRun ? 'Complete' : 'Ready';
+                            const statusClass = !dataLoaded ? 'bg-amber-500/10 text-amber-400' : isRun ? 'bg-green-500/10 text-green-400' : 'bg-blue-500/10 text-blue-400';
+                            return (
+                                <div key={i} onClick={() => navigate(mod.route)}
+                                    className="bg-auditiq-card border border-auditiq-border rounded-xl p-4 cursor-pointer transition-all duration-200 hover:border-[rgba(0,194,203,0.4)] hover:-translate-y-0.5 group"
+                                >
+                                    <div className="flex items-center gap-3 mb-3">
+                                        <div className={`w-9 h-9 rounded-full flex items-center justify-center ${mod.bg}`}>
+                                            <mod.icon className={mod.color} size={18} />
+                                        </div>
+                                        <div className="flex gap-1.5">
+                                            <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusClass}`}>
+                                                {statusLabel}
+                                            </span>
+                                            {mod.ai && (
+                                                <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-blue-500/10 text-blue-400">AI Powered</span>
+                                            )}
+                                        </div>
                                     </div>
-                                    <div className="flex gap-1.5">
-                                        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${dataLoaded ? 'bg-green-500/10 text-green-400' : 'bg-amber-500/10 text-amber-400'}`}>
-                                            {dataLoaded ? 'Ready' : 'Needs Data'}
-                                        </span>
-                                        {mod.ai && (
-                                            <span className="text-[10px] px-2 py-0.5 rounded-full font-medium bg-blue-500/10 text-blue-400">AI Powered</span>
-                                        )}
-                                    </div>
+                                    <h4 className="text-white font-semibold text-sm mb-1">{mod.name}</h4>
+                                    <p className="text-xs text-auditiq-muted mb-3">{mod.desc}</p>
+                                    {isRun && modStatus && (
+                                        <div className="text-[10px] text-auditiq-muted mb-2 flex items-center gap-1">
+                                            <CheckCircle2 size={10} className="text-green-500" />
+                                            {modStatus.risk && <span>Risk: {modStatus.risk}</span>}
+                                            {modStatus.critical_count != null && <span>Critical: {modStatus.critical_count}</span>}
+                                            {modStatus.total_flagged != null && <span>Flagged: {modStatus.total_flagged}</span>}
+                                        </div>
+                                    )}
+                                    <span className="text-auditiq-teal text-xs font-medium flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        Open Module <ArrowRight size={12} />
+                                    </span>
                                 </div>
-                                <h4 className="text-white font-semibold text-sm mb-1">{mod.name}</h4>
-                                <p className="text-xs text-auditiq-muted mb-3">{mod.desc}</p>
-                                <span className="text-auditiq-teal text-xs font-medium flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    Open Module <ArrowRight size={12} />
-                                </span>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
 
@@ -511,42 +556,46 @@ export default function Dashboard() {
                 <div className="bg-auditiq-card border border-auditiq-border rounded-xl p-6">
                     <h3 className="text-sm uppercase tracking-widest text-auditiq-muted mb-6">Getting Started Workflow</h3>
                     <div className="flex items-center justify-between relative px-4">
-                        {[
-                            { label: 'Upload Dataset', icon: UploadIcon, done: dataLoaded },
-                            { label: 'Run Analyses', icon: Play, done: false },
-                            { label: 'Review Findings', icon: Search, done: false },
-                            { label: 'Export Report', icon: Download, done: false },
-                        ].map((step, i, arr) => {
-                            const isDone = step.done;
-                            const isCurrent = !isDone && (i === 0 || arr[i - 1].done);
-                            const isFuture = !isDone && !isCurrent;
-                            return (
-                                <React.Fragment key={i}>
-                                    {i > 0 && (
-                                        <div className={`flex-1 h-0.5 mx-2 ${arr[i - 1].done ? 'bg-auditiq-teal' : 'border-t-2 border-dashed border-auditiq-border'}`} />
-                                    )}
-                                    <div className="flex flex-col items-center gap-2 relative z-10">
-                                        {isDone ? (
-                                            <div className="w-10 h-10 rounded-full bg-auditiq-teal flex items-center justify-center">
-                                                <CheckCircle2 size={20} className="text-white" />
-                                            </div>
-                                        ) : isCurrent ? (
-                                            <div className="w-10 h-10 rounded-full border-2 border-auditiq-teal flex items-center justify-center relative">
-                                                <span className="absolute inset-0 rounded-full border-2 border-auditiq-teal animate-ping opacity-30" />
-                                                <span className="text-auditiq-teal font-bold text-sm">{i + 1}</span>
-                                            </div>
-                                        ) : (
-                                            <div className="w-10 h-10 rounded-full bg-auditiq-border flex items-center justify-center">
-                                                <span className="text-auditiq-muted font-medium text-sm">{i + 1}</span>
-                                            </div>
+                        {(() => {
+                            const completedCount = Object.values(moduleStatuses).filter(s => s.run).length;
+                            const reportDone = moduleStatuses.report?.run;
+                            const steps = [
+                                { label: 'Upload Dataset', icon: UploadIcon, done: dataLoaded },
+                                { label: 'Run Analyses', icon: Play, done: completedCount >= 1 },
+                                { label: 'Review Findings', icon: Search, done: completedCount >= 3 },
+                                { label: 'Export Report', icon: Download, done: !!reportDone },
+                            ];
+                            return steps.map((step, i, arr) => {
+                                const isDone = step.done;
+                                const isCurrent = !isDone && (i === 0 || arr[i - 1].done);
+                                return (
+                                    <React.Fragment key={i}>
+                                        {i > 0 && (
+                                            <div className={`flex-1 h-0.5 mx-2 ${arr[i - 1].done ? 'bg-auditiq-teal' : 'border-t-2 border-dashed border-auditiq-border'}`} />
                                         )}
-                                        <span className={`text-xs font-medium whitespace-nowrap ${isDone || isCurrent ? (isDone ? 'text-white' : 'text-auditiq-teal') : 'text-auditiq-muted'}`}>
-                                            {step.label}
-                                        </span>
-                                    </div>
-                                </React.Fragment>
-                            );
-                        })}
+                                        <div className="flex flex-col items-center gap-2 relative z-10">
+                                            {isDone ? (
+                                                <div className="w-10 h-10 rounded-full bg-auditiq-teal flex items-center justify-center">
+                                                    <CheckCircle2 size={20} className="text-white" />
+                                                </div>
+                                            ) : isCurrent ? (
+                                                <div className="w-10 h-10 rounded-full border-2 border-auditiq-teal flex items-center justify-center relative">
+                                                    <span className="absolute inset-0 rounded-full border-2 border-auditiq-teal animate-ping opacity-30" />
+                                                    <span className="text-auditiq-teal font-bold text-sm">{i + 1}</span>
+                                                </div>
+                                            ) : (
+                                                <div className="w-10 h-10 rounded-full bg-auditiq-border flex items-center justify-center">
+                                                    <span className="text-auditiq-muted font-medium text-sm">{i + 1}</span>
+                                                </div>
+                                            )}
+                                            <span className={`text-xs font-medium whitespace-nowrap ${isDone || isCurrent ? (isDone ? 'text-white' : 'text-auditiq-teal') : 'text-auditiq-muted'}`}>
+                                                {step.label}
+                                            </span>
+                                        </div>
+                                    </React.Fragment>
+                                );
+                            });
+                        })()}
                     </div>
                     <p className="text-xs text-auditiq-muted italic text-center mt-5">
                         {dataLoaded

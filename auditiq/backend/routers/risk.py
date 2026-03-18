@@ -267,6 +267,21 @@ def _build_response(scored: pd.DataFrame) -> dict:
 
 
 # ──────────────────────────────────────────
+# GET /risk/status
+# ──────────────────────────────────────────
+@router.get("/status")
+def risk_status():
+    cached = cache_manager.load_cache("risk_scoring")
+    if cached:
+        return {
+            "run": True,
+            "critical_count": cached.get("summary", {}).get("high_critical_count", 0),
+            "mean_score": cached.get("summary", {}).get("mean_score", 0),
+        }
+    return {"run": False, "critical_count": None, "mean_score": None}
+
+
+# ──────────────────────────────────────────
 # GET /risk/score
 # ──────────────────────────────────────────
 @router.get("/score")

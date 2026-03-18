@@ -1,10 +1,26 @@
 import React from 'react';
+import { Menu } from 'lucide-react';
 
-export default function Topbar({ title }) {
+export default function Topbar({ title, collapsed, sidebarHidden, onToggleSidebar }) {
+    const leftOffset = sidebarHidden ? 0 : (collapsed ? 64 : 240);
+
     return (
-        <div className="fixed top-0 left-[240px] right-0 h-[56px] bg-auditiq-sidebar border-b border-auditiq-border flex items-center justify-between px-6 z-10">
-            <div className="text-white font-medium text-lg">
-                {title}
+        <div
+            className="fixed top-0 right-0 h-[56px] bg-auditiq-sidebar border-b border-auditiq-border flex items-center justify-between px-6 z-10 transition-all duration-300"
+            style={{ left: leftOffset }}
+        >
+            <div className="flex items-center gap-3">
+                {sidebarHidden && (
+                    <button
+                        onClick={onToggleSidebar}
+                        className="text-auditiq-muted hover:text-white transition-colors mr-2"
+                    >
+                        <Menu size={22} />
+                    </button>
+                )}
+                <div className="text-white font-medium text-lg">
+                    {title}
+                </div>
             </div>
             <div className="flex items-center gap-6">
                 <div className="hidden md:flex items-center gap-2 bg-[#1A2534] pl-2 pr-3 py-1.5 rounded-full border border-auditiq-border">

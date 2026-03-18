@@ -6,6 +6,7 @@ export function DataProvider({ children }) {
     const [dataLoaded, setDataLoaded] = useState(false);
     const [dataStats, setDataStats] = useState(null);
     const [previewData, setPreviewData] = useState([]);
+    const [modulesCompleted, setModulesCompleted] = useState(0);
 
     return (
         <DataContext.Provider
@@ -16,6 +17,8 @@ export function DataProvider({ children }) {
                 setDataStats,
                 previewData,
                 setPreviewData,
+                modulesCompleted,
+                setModulesCompleted,
             }}
         >
             {children}

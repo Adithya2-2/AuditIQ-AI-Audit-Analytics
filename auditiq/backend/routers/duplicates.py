@@ -375,6 +375,18 @@ def _build_response(df, exact, clones, amount, structuring, mirrors, used_sample
 # ENDPOINTS
 # ═══════════════════════════════════════════
 
+@router.get("/status")
+def duplicates_status():
+    cached = cache_manager.load_cache("duplicates")
+    if cached:
+        return {
+            "run": True,
+            "overall_risk": cached.get("summary", {}).get("overall_risk", "UNKNOWN"),
+            "total_flagged": cached.get("summary", {}).get("total_flagged_transactions", 0),
+        }
+    return {"run": False, "overall_risk": None, "total_flagged": None}
+
+
 @router.get("/analysis")
 def duplicates_analysis():
     if state.data["df"] is None:
